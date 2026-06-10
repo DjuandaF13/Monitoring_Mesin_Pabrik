@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Monitoring Mesin 3-Phasa</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #1a1a2e; color: white; height: 100vh; display: flex; flex-direction: column; overflow: hidden; padding: 15px; }
+
+        header { display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; background: #16213e; border-radius: 8px; margin-bottom: 15px; border: 1px solid #0f3460; }
+        h2 { font-size: 20px; font-weight: 600; text-transform: uppercase; letter-spacing: 2px; color: #e94560; }
+
+        .btn-group { display: flex; gap: 10px; }
+        .btn-export { padding: 8px 15px; background: transparent; color: #3498db; border: 1px solid #3498db; border-radius: 5px; cursor: pointer; font-size: 13px; font-weight: bold; text-transform: uppercase; transition: 0.3s; }
+        .btn-export:hover { background: #3498db; color: white; box-shadow: 0 0 10px rgba(52, 152, 219, 0.5); }
+        .btn-graph { color: #2ecc71; border-color: #2ecc71; }
+        .btn-graph:hover { background: #2ecc71; color: white; box-shadow: 0 0 10px rgba(46, 204, 113, 0.5); }
+
+        .main-container { display: flex; flex: 1; gap: 15px; overflow: hidden; }
+        .sidebar-metrics { width: 300px; display: flex; flex-direction: column; gap: 12px; }
+
+        .card { background: #16213e; border-radius: 8px; padding: 15px; border: 1px solid #0f3460; display: flex; flex-direction: column; justify-content: center; transition: all 0.5s ease; cursor: default; }
+        .card-label { font-size: 12px; text-transform: uppercase; color: #95a5a6; letter-spacing: 1px; margin-bottom: 5px; }
+        .card-value { font-size: 32px; font-weight: 700; color: #fff; }
+        .unit { font-size: 16px; font-weight: 400; color: #bdc3c7; margin-left: 4px; }
+
+        .phasa-r { border-left: 5px solid #e74c3c; }
+        .phasa-r .card-value { color: #e74c3c; text-shadow: 0 0 10px rgba(231, 76, 60, 0.3); }
+
+        .phasa-s { border-left: 5px solid #f1c40f; }
+        .phasa-s .card-value { color: #f1c40f; text-shadow: 0 0 10px rgba(241, 196, 15, 0.3); }
+
+        .phasa-t { border-left: 5px solid #ffffff; background: linear-gradient(145deg, #16213e, #000000); }
+        .phasa-t .card-value { color: #ffffff; text-shadow: 0 0 10px rgba(255, 255, 255, 0.2); }
+
+        .metric-small-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .card-small { padding: 12px; align-items: center; text-align: center; }
+        .card-small .card-value { font-size: 24px; }
+        .card-small .card-label { font-size: 11px; margin-bottom: 2px; }
+
+        .status-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; background: rgba(0,0,0,0.4); border: 1px solid currentColor; margin-left: 8px; vertical-align: middle; transition: 0.3s; }
+        
+        .bg-hijau { background: linear-gradient(135deg, #16213e 30%, rgba(46, 204, 113, 0.3)); border-color: #2ecc71; box-shadow: 0 0 15px rgba(46, 204, 113, 0.1); }
+        .bg-hijau .card-label, .bg-hijau .sub-value { color: #2ecc71; }
+
+        .bg-kuning { background: linear-gradient(135deg, #16213e 30%, rgba(241, 196, 15, 0.3)); border-color: #f1c40f; box-shadow: 0 0 15px rgba(241, 196, 15, 0.1); }
+        .bg-kuning .card-label, .bg-kuning .sub-value { color: #f1c40f; }
+
+        .bg-merah { background: linear-gradient(135deg, #16213e 30%, rgba(231, 76, 60, 0.4)); border-color: #e74c3c; animation: pulse-border 1.5s infinite; }
+        .bg-merah .card-label, .bg-merah .sub-value { color: #e74c3c; }
+        .bg-mati { border-color: #95a5a6; }
+
+        .energy-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; }
+        .energy-row:not(:last-child) { border-bottom: 1px solid rgba(255,255,255,0.08); }
+        .sub-label { font-size: 11px; color: #bdc3c7; text-transform: uppercase; }
+        .sub-value { font-size: 20px; font-weight: bold; color: #fff; }
+        .sub-unit { font-size: 12px; color: #95a5a6; font-weight: normal; margin-left: 2px; }
+
+        .chart-section { flex: 1; background: #16213e; border-radius: 8px; padding: 15px; border: 1px solid #0f3460; display: flex; flex-direction: column; cursor: pointer; }
+        
+        .chart-header { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 600; text-transform: uppercase; color: #bdc3c7; margin-bottom: 10px; letter-spacing: 1px; }
+        
+        /* GAYA SLIDER KOMPLEKS BARU */
+        .filter-group { display: flex; gap: 15px; align-items: center; }
+        .slider-container { display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,0.3); padding: 5px 12px; border-radius: 20px; border: 1px solid #0f3460; }
+        .slider-label { font-size: 11px; color: #3498db; font-weight: bold; }
+        .time-val { font-size: 11px; color: #f1c40f; font-weight: bold; width: 35px; text-align: center;}
+        
+        input[type=range] { -webkit-appearance: none; background: transparent; cursor: pointer; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 14px; width: 14px; border-radius: 50%; background: #3498db; margin-top: -5px; box-shadow: 0 0 8px rgba(52, 152, 219, 0.8); }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; background: #0f3460; border-radius: 2px; }
+
+        #chartWrapper { flex: 1; position: relative; width: 100%; height: 100%; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h2>Pemantauan Beban Real-Time</h2>
+        <div class="btn-group">
+            <button class="btn-export btn-graph" onclick="unduhGrafik()">Unduh Grafik (PNG)</button>
+            <button class="btn-export" onclick="window.location.href='/api/sensor/export'">Unduh Laporan (CSV)</button>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <aside class="sidebar-metrics">
+            <div class="card phasa-r">
+                <div class="card-label">Arus Phasa R</div>
+                <div class="card-value"><span id="i_r">0.0</span><span class="unit">A</span></div>
+            </div>
+            <div class="card phasa-s">
+                <div class="card-label">Arus Phasa S</div>
+                <div class="card-value"><span id="i_s">0.0</span><span class="unit">A</span></div>
+            </div>
+            <div class="card phasa-t">
+                <div class="card-label">Arus Phasa T</div>
+                <div class="card-value"><span id="i_t">0.0</span><span class="unit">A</span></div>
+            </div>
+
+            <div class="metric-small-group">
+                <div class="card card-small">
+                    <div class="card-label">Tegangan L-L</div>
+                    <div class="card-value"><span id="v_l2l">0</span><span class="unit">V</span></div>
+                </div>
+                <div class="card card-small">
+                    <div class="card-label">Faktor Daya</div>
+                    <div class="card-value" id="cos_phi">0.00</div>
+                </div>
+            </div>
+
+            <div id="status-card" class="card" style="margin-top: auto; padding: 12px 15px;">
+                <div class="card-label" style="margin-bottom: 10px;">
+                    MONITORING ENERGI
+                    <span id="status-text" class="status-badge">MEMUAT...</span>
+                </div>
+                
+                <div class="energy-row">
+                    <span class="sub-label">Jam Berjalan Ini:</span>
+                    <span class="sub-value"><span id="kwh_jam">0.00</span><span class="sub-unit">kWh</span></span>
+                </div>
+                
+                <div class="energy-row">
+                    <span class="sub-label">Akumulasi Shift:</span>
+                    <span class="sub-value" style="font-size: 24px;"><span id="kwh_total" style="color: #3498db;">0.00</span><span class="sub-unit">kWh</span></span>
+                </div>
+            </div>
+        </aside>
+
+        <section class="chart-section">
+            <div class="chart-header">
+                <div>Tren Arus (R-S-T) <span id="info-klik" style="font-size: 10px; color: #f1c40f; font-weight: normal; margin-left:10px;">*Klik grafik untuk melihat masa lalu</span></div>
+                
+                <div class="filter-group">
+                    <div class="slider-container">
+                        <span class="slider-label">Jam:</span>
+                        <span class="time-val" id="startHourLabel">08:00</span>
+                        <input type="range" id="startHour" min="8" max="16" value="8" style="width: 50px;">
+                        <span class="slider-label">s/d</span>
+                        <input type="range" id="endHour" min="8" max="16" value="16" style="width: 50px;">
+                        <span class="time-val" id="endHourLabel">16:00</span>
+                    </div>
+
+                    <div class="slider-container">
+                        <span class="slider-label">Resolusi:</span>
+                        <span id="sliderLabel" style="font-size: 11px; color: #fff; width: 110px; text-align: center;">Real-time (3 Detik)</span>
+                        <input type="range" id="timeSlider" min="0" max="3" step="1" value="0" style="width: 80px;">
+                    </div>
+                </div>
+                
+            </div>
+            <div id="chartWrapper">
+                <canvas id="grafikAmper"></canvas>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        Chart.defaults.color = '#bdc3c7';
+        Chart.defaults.scale.grid.color = 'rgba(255, 255, 255, 0.05)';
+
+        const pluginLatarBelakang = {
+            id: 'customCanvasBackgroundColor',
+            beforeDraw: (chart) => {
+                const {ctx} = chart;
+                ctx.save();
+                ctx.globalCompositeOperation = 'destination-over';
+                ctx.fillStyle = '#16213e'; 
+                ctx.fillRect(0, 0, chart.width, chart.height);
+                ctx.restore();
+            }
+        };
+
+        function unduhGrafik() {
+            if (!grafik) return;
+            const namaFile = `Tren_Beban_Shredder_${new Date().toLocaleTimeString('id-ID').replace(/\./g, '-')}.png`;
+            const linkAksi = document.createElement('a');
+            linkAksi.download = namaFile;
+            linkAksi.href = grafik.toBase64Image(); 
+            linkAksi.click();
+        }
+
+        // --- MANAJEMEN SLIDER ---
+        let currentInterval = '3s';
+        const sliderMap = {
+            '0': { val: '3s', label: 'Real-time (3 Detik)' },
+            '1': { val: '1m', label: 'Per 1 Menit' },
+            '2': { val: '30m', label: 'Per 30 Menit' },
+            '3': { val: '1h', label: 'Per 1 Jam' }
+        };
+
+        document.getElementById('timeSlider').addEventListener('input', (e) => {
+            currentInterval = sliderMap[e.target.value].val;
+            document.getElementById('sliderLabel').innerText = sliderMap[e.target.value].label;
+            ambilDataServer(); 
+        });
+
+        // Kontrol Slider Potong Jam agar tidak saling tumpang tindih
+        ['startHour', 'endHour'].forEach(id => {
+            document.getElementById(id).addEventListener('input', (e) => {
+                let start = parseInt(document.getElementById('startHour').value);
+                let end = parseInt(document.getElementById('endHour').value);
+                
+                if (start > end) {
+                    if (e.target.id === 'startHour') document.getElementById('startHour').value = end;
+                    if (e.target.id === 'endHour') document.getElementById('endHour').value = start;
+                    start = parseInt(document.getElementById('startHour').value);
+                    end = parseInt(document.getElementById('endHour').value);
+                }
+                
+                document.getElementById('startHourLabel').innerText = String(start).padStart(2, '0') + ":00";
+                document.getElementById('endHourLabel').innerText = String(end).padStart(2, '0') + ":00";
+                
+                // Render ulang langsung dari Cache JS (Super Cepat!)
+                renderGrafikSlicing(); 
+            });
+        });
+
+
+        let grafik;
+        let cacheDataPenuh = null; // Menyimpan data murni dari Python sebelum dipotong JS
+        let sedangTahanKlik = false; 
+        let timerTahanLayar = null;
+
+        // FUNGSI BARU: Memotong data array sesuai jam yang dipilih
+        function renderGrafikSlicing() {
+            if (!cacheDataPenuh) return;
+
+            let startH = parseInt(document.getElementById('startHour').value);
+            let endH = parseInt(document.getElementById('endHour').value);
+
+            // Siapkan wadah array kosong
+            let slice = { waktu: [], i_r: [], i_s: [], i_t: [] };
+
+            // Looping dan pilih data yang jam-nya berada di dalam range slider
+            cacheDataPenuh.waktu.forEach((waktuTeks, indexAsli) => {
+                let jamData = parseInt(waktuTeks.split(':')[0]);
+                if (jamData >= startH && jamData <= endH) {
+                    slice.waktu.push(waktuTeks);
+                    slice.i_r.push(cacheDataPenuh.i_r_history[indexAsli]);
+                    slice.i_s.push(cacheDataPenuh.i_s_history[indexAsli]);
+                    slice.i_t.push(cacheDataPenuh.i_t_history[indexAsli]);
+                }
+            });
+
+            // Timpa gambar ke Chart
+            if (grafik) {
+                grafik.data.labels = slice.waktu;
+                grafik.data.datasets[0].data = slice.i_r;
+                grafik.data.datasets[1].data = slice.i_s;
+                grafik.data.datasets[2].data = slice.i_t;
+                grafik.data.datasets[3].data = Array(slice.waktu.length).fill(200);
+                grafik.update('none'); 
+            }
+        }
+
+        async function ambilDataServer() {
+            try {
+                const respons = await fetch(`/api/sensor/history?interval=${currentInterval}`);
+                const data = await respons.json();
+                if (data.pesan) return; 
+
+                // Simpan data penuh ke Cache Client
+                cacheDataPenuh = data;
+
+                // Update UI Kiri (Panel Live)
+                if (!sedangTahanKlik) {
+                    document.getElementById('i_r').innerText = data.i_r.toFixed(1);
+                    document.getElementById('i_s').innerText = data.i_s.toFixed(1);
+                    document.getElementById('i_t').innerText = data.i_t.toFixed(1);
+                    document.getElementById('v_l2l').innerText = data.v_l2l.toFixed(0);
+                    document.getElementById('cos_phi').innerText = data.cos_phi.toFixed(2);
+                    
+                    document.getElementById('kwh_jam').innerText = data.kwh_per_jam_sekarang.toFixed(2);
+                    document.getElementById('kwh_total').innerText = data.kwh_akumulasi_sekarang.toFixed(2);
+                    
+                    const statusCard = document.getElementById('status-card');
+                    const statusText = document.getElementById('status-text');
+                    statusText.innerText = "LIVE: " + data.status_terakhir.toUpperCase();
+                    
+                    statusCard.className = "card"; 
+                    if (data.status_terakhir === "Hijau") statusCard.classList.add("bg-hijau");
+                    else if (data.status_terakhir === "Kuning") statusCard.classList.add("bg-kuning");
+                    else if (data.status_terakhir === "Merah") statusCard.classList.add("bg-merah");
+                }
+
+                // Gambar Grafik Berdasarkan Slider Slicing
+                if (!grafik) {
+                    const ctx = document.getElementById('grafikAmper').getContext('2d');
+                    
+                    let gradR = ctx.createLinearGradient(0, 0, 0, 400);
+                    gradR.addColorStop(0, 'rgba(231, 76, 60, 0.4)');
+                    gradR.addColorStop(1, 'rgba(231, 76, 60, 0.0)');
+
+                    let gradS = ctx.createLinearGradient(0, 0, 0, 400);
+                    gradS.addColorStop(0, 'rgba(241, 196, 15, 0.4)');
+                    gradS.addColorStop(1, 'rgba(241, 196, 15, 0.0)');
+
+                    let gradT = ctx.createLinearGradient(0, 0, 0, 400);
+                    gradT.addColorStop(0, 'rgba(255, 255, 255, 0.2)');
+                    gradT.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
+
+                    grafik = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: [], datasets: [
+                                { label: 'Phasa R (A)', data: [], borderColor: '#e74c3c', backgroundColor: gradR, borderWidth: 2, pointRadius: 0, tension: 0.4, fill: true },
+                                { label: 'Phasa S (A)', data: [], borderColor: '#f1c40f', backgroundColor: gradS, borderWidth: 2, pointRadius: 0, tension: 0.4, fill: true },
+                                { label: 'Phasa T (A)', data: [], borderColor: '#ffffff', backgroundColor: gradT, borderWidth: 2, pointRadius: 0, tension: 0.4, fill: true },
+                                { label: 'Standarisasi (200A)', data: [], borderColor: '#2ecc71', borderWidth: 2, borderDash: [5, 5], pointRadius: 0, fill: false, tension: 0 }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            animation: false, 
+                            onClick: (event, elements, chart) => {
+                                if (elements.length > 0) {
+                                    // Cari jam asli dari Cache (bukan dari array yang dipotong)
+                                    const indexDiGrafik = elements[0].index;
+                                    const waktuDiklik = chart.data.labels[indexDiGrafik];
+                                    const indexAsli = cacheDataPenuh.waktu.indexOf(waktuDiklik);
+                                    
+                                    const irDiklik = cacheDataPenuh.i_r_history[indexAsli];
+                                    const isDiklik = cacheDataPenuh.i_s_history[indexAsli];
+                                    const itDiklik = cacheDataPenuh.i_t_history[indexAsli];
+                                    const vDiklik = cacheDataPenuh.v_l2l_history[indexAsli];
+                                    const cosPhiDiklik = cacheDataPenuh.cos_phi_history[indexAsli];
+
+                                    const kwhTotalDiklik = cacheDataPenuh.akumulasi_shift_history[indexAsli];
+                                    const kwhJamDiklik = cacheDataPenuh.pemakaian_1_jam_history[indexAsli];
+                                    const statusDiklik = cacheDataPenuh.status_history[indexAsli];
+
+                                    sedangTahanKlik = true;
+                                    document.getElementById('info-klik').innerText = "(Mode Riwayat - Live dalam 10 detik...)";
+                                    document.getElementById('info-klik').style.color = "#2ecc71";
+                                    clearTimeout(timerTahanLayar);
+
+                                    document.getElementById('i_r').innerText = irDiklik.toFixed(1);
+                                    document.getElementById('i_s').innerText = isDiklik.toFixed(1);
+                                    document.getElementById('i_t').innerText = itDiklik.toFixed(1);
+                                    document.getElementById('v_l2l').innerText = vDiklik.toFixed(0);
+                                    document.getElementById('cos_phi').innerText = cosPhiDiklik.toFixed(2);
+                                    document.getElementById('kwh_jam').innerText = kwhJamDiklik.toFixed(2);
+                                    document.getElementById('kwh_total').innerText = kwhTotalDiklik.toFixed(2);
+                                    
+                                    const statusCard = document.getElementById('status-card');
+                                    const statusText = document.getElementById('status-text');
+                                    statusText.innerText = `JAM ${waktuDiklik}`;
+                                    statusCard.className = "card"; 
+                                    
+                                    if (statusDiklik === "Hijau") statusCard.classList.add("bg-hijau");
+                                    else if (statusDiklik === "Kuning") statusCard.classList.add("bg-kuning");
+                                    else if (statusDiklik === "Merah") statusCard.classList.add("bg-merah");
+                                    else statusCard.classList.add("bg-mati");
+
+                                    timerTahanLayar = setTimeout(() => {
+                                        sedangTahanKlik = false;
+                                        document.getElementById('info-klik').innerText = "*Klik grafik untuk melihat masa lalu";
+                                        document.getElementById('info-klik').style.color = "#f1c40f";
+                                        ambilDataServer();
+                                    }, 10000);
+                                }
+                            },
+                            interaction: { mode: 'index', intersect: false },
+                            plugins: { legend: { display: true }, tooltip: { backgroundColor: 'rgba(22, 33, 62, 0.9)' } },
+                            scales: { y: { beginAtZero: true, title: { display: true, text: 'Arus (Ampere)' } }, x: { ticks: { maxRotation: 0 } } }
+                        },
+                        plugins: [pluginLatarBelakang] 
+                    });
+                }
+                
+                // Panggil render potongan agar langsung diaplikasikan
+                renderGrafikSlicing();
+
+            } catch (error) {
+                console.error("Gagal terhubung ke server", error);
+            }
+        }
+
+        ambilDataServer();
+        setInterval(ambilDataServer, 3000);
+    </script>
+</body>
+</html>
